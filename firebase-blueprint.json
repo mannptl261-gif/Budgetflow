@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile stored under users/{userId}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional display name from auth provider or user.",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Optional verified email address.",
+          "maxLength": 254
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Optional verified E.164 phone number.",
+          "maxLength": 32
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional profile avatar URL.",
+          "maxLength": 2048
+        },
+        "provider": {
+          "type": "string",
+          "description": "Primary authentication provider identifier.",
+          "enum": ["google.com", "phone", "other"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "provider", "createdAt", "updatedAt"]
+    },
+    "BudgetPreference": {
+      "title": "BudgetPreference",
+      "description": "Private monthly budget settings and currency preference for a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "monthlyLimit": {
+          "type": "number",
+          "description": "Target monthly spending limit (0 to 100000000)."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Preferred currency symbol.",
+          "enum": ["₹", "$", "€", "£", "¥"]
+        },
+        "holderName": {
+          "type": "string",
+          "description": "Display label for the user's budget card.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "User preference for dark mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when budget preference was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when budget preference was last updated."
+        }
+      },
+      "required": ["ownerId", "monthlyLimit", "currency", "holderName", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "A single private expense transaction belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Expense amount (> 0 and <= 100000000)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short description of the expense.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "description": "Expense category.",
+          "enum": [
+            "Food",
+            "Shopping",
+            "Clothes",
+            "Transport",
+            "Recharge",
+            "Entertainment",
+            "Bills",
+            "Travel",
+            "Education",
+            "Other"
+          ]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Payment method used.",
+          "enum": ["UPI", "Cash", "Debit Card", "Credit Card", "Bank Transfer"]
+        },
+        "date": {
+          "type": "string",
+          "description": "Local transaction date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note about the transaction.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the expense was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the expense was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "amount",
+        "title",
+        "category",
+        "paymentMethod",
+        "date",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile document isolated strictly to the owning authenticated user."
+    },
+    "/users/{userId}/preferences/budget": {
+      "schema": { "$ref": "#/entities/BudgetPreference" },
+      "description": "Private monthly budget settings and display preferences for the owning user."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Private expense records owned strictly by userId."
+    }
+  }
+}

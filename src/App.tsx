@@ -24,8 +24,12 @@ import {
   RotateCcw,
   CheckCircle2,
   AlertCircle,
+  LogOut,
+  Loader2,
+  CloudOff,
 } from 'lucide-react';
 import { useBudgetStore } from './hooks/useBudgetStore';
+import { useAuth } from './contexts/AuthContext';
 import { CircularProgress } from './components/CircularProgress';
 import { TransactionItem } from './components/TransactionItem';
 import { AddExpenseSheet } from './components/AddExpenseSheet';
@@ -33,6 +37,8 @@ import { ReportsView } from './components/ReportsView';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { LoginScreen } from './components/LoginScreen';
+import { UserAvatar, getUserDisplayInfo } from './components/UserAvatar';
 import { formatCurrency, formatRelativeDate, cn } from './lib/utils';
 import { CATEGORIES, CURRENCIES, CategoryType, Expense, SortOption } from './types';
 import { format, getDaysInMonth } from 'date-fns';
@@ -49,20 +55,45 @@ interface ToastState {
 const BUDGET_PRESETS = [5000, 10000, 15000, 25000, 50000];
 
 export default function App() {
+  const { user, authReady, profileReady, profileError, retryProfileSync, logout } = useAuth();
+
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('budgetflow_darkmode');
+      if (saved !== null) return saved === 'true';
+      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('budgetflow_darkmode', String(isDarkMode));
+    } catch {
+      // Ignore storage quota errors
+    }
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [isDarkMode]);
+
   const {
     expenses,
     budget,
-    isDarkMode,
-    setIsDarkMode,
+    dataLoading,
     addExpense,
     deleteExpense,
     restoreExpense,
     updateExpense,
     setBudget,
+    toggleDarkMode,
     clearAllExpenses,
     restoreSampleData,
     importExpenses,
-  } = useBudgetStore();
+  } = useBudgetStore(user?.uid ?? null, authReady, profileReady, isDarkMode, setIsDarkMode);
 
   const [activeTab, setActiveTab] = useState<Tab>('home');
   const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -71,10 +102,47 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryType | 'All'>('All');
   const [sortBy, setSortBy] = useState<SortOption>('date-desc');
   const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  const handleToggleDarkMode = () => {
+    toggleDarkMode(!isDarkMode);
+  };
+
+  const handleSetDarkMode = (next: boolean) => {
+    toggleDarkMode(next);
+  };
+
+  const resetUiState = () => {
+    setActiveTab('home');
+    setIsSheetOpen(false);
+    setExpenseToEdit(null);
+    setSearchQuery('');
+    setSelectedCategory('All');
+    setSortBy('date-desc');
+    setIsClearDialogOpen(false);
+    setToast(null);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+  };
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      resetUiState();
+      await logout();
+    } catch {
+      showToast('Failed to log out. Please try again.', 'error');
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
 
   const showToast = (
     message: string,
@@ -235,28 +303,44 @@ export default function App() {
     setIsSheetOpen(true);
   };
 
-  const handleAddExpense = (data: Omit<Expense, 'id' | 'createdAt'>) => {
-    addExpense(data);
-    showToast(`Added "${data.title}" (${formatCurrency(data.amount, budget.currency)})`, 'success');
-  };
-
-  const handleUpdateExpense = (id: string, updates: Partial<Expense>) => {
-    updateExpense(id, updates);
-    showToast('Transaction updated', 'success');
-  };
-
-  const handleDeleteExpense = (id: string) => {
-    const removed = deleteExpense(id);
-    if (removed) {
-      showToast(`Deleted "${removed.title}"`, 'info', removed);
+  const handleAddExpense = async (data: Omit<Expense, 'id' | 'createdAt'>) => {
+    try {
+      await addExpense(data);
+      showToast(`Added "${data.title}" (${formatCurrency(data.amount, budget.currency)})`, 'success');
+    } catch {
+      showToast('Could not save expense to cloud. Please try again.', 'error');
     }
   };
 
-  const handleUndoDelete = () => {
-    if (toast?.undoExpense) {
-      restoreExpense(toast.undoExpense);
-      setToast(null);
+  const handleUpdateExpense = async (id: string, updates: Partial<Expense>) => {
+    try {
+      await updateExpense(id, updates);
+      showToast('Transaction updated', 'success');
+    } catch {
+      showToast('Could not update transaction. Please try again.', 'error');
+    }
+  };
+
+  const handleDeleteExpense = async (id: string) => {
+    try {
+      const removed = await deleteExpense(id);
+      if (removed) {
+        showToast(`Deleted "${removed.title}"`, 'info', removed);
+      }
+    } catch {
+      showToast('Could not delete transaction. Please try again.', 'error');
+    }
+  };
+
+  const handleUndoDelete = async () => {
+    if (!toast?.undoExpense) return;
+    const toRestore = toast.undoExpense;
+    setToast(null);
+    try {
+      await restoreExpense(toRestore);
       showToast('Transaction restored', 'success');
+    } catch {
+      showToast('Could not restore transaction.', 'error');
     }
   };
 
@@ -311,10 +395,10 @@ export default function App() {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        const result = importExpenses(parsed);
+        const result = await importExpenses(parsed);
         if (result.error) {
           showToast(result.error, 'error');
         } else {
@@ -355,6 +439,85 @@ export default function App() {
   };
 
   const hasActiveFilters = searchQuery.trim().length > 0 || selectedCategory !== 'All';
+
+  // Wait for Firebase Auth session hydration
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F8FA] dark:bg-[#0B0D12] text-slate-600 dark:text-slate-300 gap-4">
+        <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/25">
+          <Wallet size={24} strokeWidth={2.2} />
+        </div>
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <Loader2 size={16} className="animate-spin text-indigo-600 dark:text-indigo-400" />
+          <span>Loading BudgetFlow...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Require login before accessing the dashboard
+  if (!user) {
+    return (
+      <LoginScreen
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
+      />
+    );
+  }
+
+  const userInfo = getUserDisplayInfo(user.displayName, user.email, user.phoneNumber);
+
+  // Surface profile initialization errors gracefully
+  if (profileError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F7F8FA] dark:bg-[#0B0D12] p-6">
+        <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#12151E] border border-slate-200 dark:border-white/[0.08] p-7 text-center shadow-xl space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+            <CloudOff size={22} />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+              Cloud Sync Unavailable
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              {profileError}
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={retryProfileSync}
+              className="px-4 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="px-4 h-10 rounded-xl border border-slate-200 dark:border-white/[0.1] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.05] text-sm font-medium transition-colors cursor-pointer"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Wait for user profile document creation/verification before rendering dashboard
+  if (!profileReady) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F8FA] dark:bg-[#0B0D12] text-slate-600 dark:text-slate-300 gap-4">
+        <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/25">
+          <Wallet size={24} strokeWidth={2.2} />
+        </div>
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <Loader2 size={16} className="animate-spin text-indigo-600 dark:text-indigo-400" />
+          <span>Syncing your private workspace...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F7F8FA] dark:bg-[#0B0D12] text-slate-900 dark:text-slate-100">
@@ -433,7 +596,7 @@ export default function App() {
           <PWAInstallButton variant="sidebar" />
           <button
             type="button"
-            onClick={() => setIsDarkMode(!isDarkMode)}
+            onClick={handleToggleDarkMode}
             className="w-full flex items-center justify-between px-3.5 h-10 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2.5">
@@ -444,33 +607,87 @@ export default function App() {
               {isDarkMode ? 'On' : 'Off'}
             </span>
           </button>
+
+          {/* Authenticated User Profile & Logout in Sidebar */}
+          <div className="pt-2 mt-2 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2">
+            <div className="flex items-center gap-2.5 px-1">
+              <UserAvatar
+                name={user.displayName}
+                email={user.email}
+                phoneNumber={user.phoneNumber}
+                photoURL={user.photoURL}
+                size="sm"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                  {userInfo.primary}
+                </p>
+                {userInfo.secondary && (
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
+                    {userInfo.secondary}
+                  </p>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={isLoggingOut}
+              onClick={() => void handleLogout()}
+              className="w-full flex items-center justify-center gap-2 h-9 px-3 rounded-xl border border-slate-200 dark:border-white/[0.09] text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 dark:hover:border-rose-500/20 disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              {isLoggingOut ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
+              <span>{isLoggingOut ? 'Logging out...' : 'Logout'}</span>
+            </button>
+          </div>
         </div>
       </aside>
 
       {/* Mobile Compact Top Header (56px height) */}
-      <header className="lg:hidden sticky top-0 z-30 h-14 px-4 flex items-center justify-between bg-white/90 dark:bg-[#10131C]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/[0.07]">
+      <header className="lg:hidden sticky top-0 z-30 h-14 px-3.5 flex items-center justify-between gap-2 bg-white/90 dark:bg-[#10131C]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/[0.07]">
         <button
           type="button"
           onClick={() => setActiveTab('home')}
-          className="flex items-center gap-2.5 cursor-pointer"
+          className="flex items-center gap-2 cursor-pointer shrink-0"
         >
           <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
             <Wallet size={16} strokeWidth={2.2} />
           </div>
-          <span className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+          <span className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap hidden sm:inline">
             BudgetFlow
           </span>
         </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
           <PWAInstallButton variant="header" />
+          <div className="flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-full bg-slate-100/90 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.08] min-w-0 max-w-[155px] sm:max-w-[220px]">
+            <UserAvatar
+              name={user.displayName}
+              email={user.email}
+              phoneNumber={user.phoneNumber}
+              photoURL={user.photoURL}
+              size="sm"
+              className="w-6 h-6 text-[10px]"
+            />
+            <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate">
+              {userInfo.primary}
+            </span>
+          </div>
           <button
             type="button"
-            onClick={() => setIsDarkMode(!isDarkMode)}
+            onClick={handleToggleDarkMode}
             aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
           >
-            {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+            {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+          <button
+            type="button"
+            disabled={isLoggingOut}
+            onClick={() => void handleLogout()}
+            aria-label="Logout"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 disabled:opacity-60 transition-colors cursor-pointer shrink-0"
+          >
+            {isLoggingOut ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
           </button>
         </div>
       </header>
@@ -488,17 +705,58 @@ export default function App() {
                 {pageMeta[activeTab].subtitle}
               </p>
             </div>
-            {activeTab !== 'settings' && (
-              <button
-                type="button"
-                onClick={handleAddNewClick}
-                className="hidden sm:inline-flex lg:hidden items-center gap-2 px-4 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <Plus size={16} strokeWidth={2.5} />
-                Add Expense
-              </button>
-            )}
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              {/* Desktop Top Bar User Profile & Logout */}
+              <div className="hidden lg:flex items-center gap-2.5 px-3 py-1.5 rounded-2xl bg-white dark:bg-[#12151E] border border-slate-200/80 dark:border-white/[0.07]">
+                <UserAvatar
+                  name={user.displayName}
+                  email={user.email}
+                  phoneNumber={user.phoneNumber}
+                  photoURL={user.photoURL}
+                  size="sm"
+                />
+                <div className="min-w-0 max-w-[180px] pr-1">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white truncate leading-tight">
+                    {userInfo.primary}
+                  </p>
+                  {userInfo.secondary && (
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate leading-tight">
+                      {userInfo.secondary}
+                    </p>
+                  )}
+                </div>
+                <div className="w-px h-6 bg-slate-200 dark:bg-white/[0.08]" />
+                <button
+                  type="button"
+                  disabled={isLoggingOut}
+                  onClick={() => void handleLogout()}
+                  className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {isLoggingOut ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
+                  <span>Logout</span>
+                </button>
+              </div>
+
+              {activeTab !== 'settings' && (
+                <button
+                  type="button"
+                  onClick={handleAddNewClick}
+                  className="hidden sm:inline-flex lg:hidden items-center gap-2 px-4 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Plus size={16} strokeWidth={2.5} />
+                  Add Expense
+                </button>
+              )}
+            </div>
           </div>
+
+          {dataLoading ? (
+            <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
+              <Loader2 size={24} className="animate-spin text-indigo-600 dark:text-indigo-400" />
+              <p className="text-sm font-medium">Loading your private expenses...</p>
+            </div>
+          ) : (
 
           <AnimatePresence mode="wait">
             {/* OVERVIEW TAB */}
@@ -764,9 +1022,13 @@ export default function App() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            restoreSampleData();
-                            showToast('Loaded sample expenses', 'success');
+                          onClick={async () => {
+                            try {
+                              await restoreSampleData();
+                              showToast('Loaded sample expenses', 'success');
+                            } catch {
+                              showToast('Could not load sample expenses.', 'error');
+                            }
                           }}
                           className="inline-flex items-center gap-1.5 px-4 h-10 rounded-xl border border-slate-200 dark:border-white/[0.1] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.05] text-xs font-medium transition-colors cursor-pointer"
                         >
@@ -1168,7 +1430,7 @@ export default function App() {
                     <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-white/[0.04]">
                       <button
                         type="button"
-                        onClick={() => setIsDarkMode(false)}
+                        onClick={() => handleSetDarkMode(false)}
                         className={cn(
                           'h-10 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer',
                           !isDarkMode
@@ -1181,7 +1443,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setIsDarkMode(true)}
+                        onClick={() => handleSetDarkMode(true)}
                         className={cn(
                           'h-10 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer',
                           isDarkMode
@@ -1202,7 +1464,7 @@ export default function App() {
                         Data & Backups
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Export spreadsheets or back up and restore your local ledger.
+                        Export spreadsheets or back up and restore your cloud ledger.
                       </p>
                     </div>
 
@@ -1244,9 +1506,13 @@ export default function App() {
 
                       <button
                         type="button"
-                        onClick={() => {
-                          restoreSampleData();
-                          showToast('Restored sample transactions', 'success');
+                        onClick={async () => {
+                          try {
+                            await restoreSampleData();
+                            showToast('Restored sample transactions', 'success');
+                          } catch {
+                            showToast('Could not load sample transactions.', 'error');
+                          }
                         }}
                         className="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04] text-xs font-medium text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
@@ -1263,7 +1529,7 @@ export default function App() {
                         Clear All Transactions
                       </h3>
                       <p className="text-xs text-rose-600/80 dark:text-rose-400/70 mt-0.5">
-                        Permanently removes all {expenses.length} saved entries from this browser.
+                        Permanently removes all {expenses.length} saved entries from your cloud account.
                       </p>
                     </div>
                     <button
@@ -1280,6 +1546,7 @@ export default function App() {
               </motion.div>
             )}
           </AnimatePresence>
+          )}
         </main>
       </div>
 
@@ -1346,15 +1613,19 @@ export default function App() {
       <ConfirmDialog
         isOpen={isClearDialogOpen}
         title="Clear all transactions?"
-        description="This will permanently delete every recorded expense from your local ledger. You can export a JSON backup first if you want to keep a copy."
+        description="This will permanently delete every recorded expense from your private cloud ledger. You can export a JSON backup first if you want to keep a copy."
         confirmLabel="Clear All"
         cancelLabel="Keep Data"
         destructive
         onCancel={() => setIsClearDialogOpen(false)}
-        onConfirm={() => {
-          clearAllExpenses();
+        onConfirm={async () => {
           setIsClearDialogOpen(false);
-          showToast('All transactions cleared', 'info');
+          try {
+            await clearAllExpenses();
+            showToast('All transactions cleared', 'info');
+          } catch {
+            showToast('Could not clear transactions. Please try again.', 'error');
+          }
         }}
       />
 

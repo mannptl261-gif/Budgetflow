@@ -19,7 +19,7 @@ export function OfflineIndicator() {
       className="fixed bottom-20 lg:bottom-6 left-4 lg:left-72 z-50 inline-flex items-center gap-2 rounded-xl bg-amber-600 text-white px-3.5 py-2 text-xs font-medium shadow-lg"
     >
       <WifiOff size={14} className="shrink-0" />
-      <span>Offline mode — changes are saved locally.</span>
+      <span>Offline mode — cloud sync resumes when reconnected.</span>
     </div>
   );
 }

@@ -1,0 +1,268 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true) ||
+        ('firebase' in request.auth.token &&
+         'sign_in_provider' in request.auth.token.firebase &&
+         request.auth.token.firebase.sign_in_provider == 'phone' &&
+         'phone_number' in request.auth.token &&
+         request.auth.token.phone_number is string)
+      );
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'provider', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'phoneNumber',
+          'photoURL',
+          'provider',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.provider is string &&
+        data.provider in ['google.com', 'phone', 'other'] &&
+        isValidOptionalString(data, 'displayName', 100) &&
+        isValidOptionalString(data, 'email', 254) &&
+        isValidOptionalString(data, 'phoneNumber', 32) &&
+        isValidOptionalString(data, 'photoURL', 2048) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBudgetPreference(data, userId) {
+      return data.keys().hasAll(['ownerId', 'monthlyLimit', 'currency', 'holderName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'monthlyLimit',
+          'currency',
+          'holderName',
+          'darkMode',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.monthlyLimit is number &&
+        data.monthlyLimit >= 0 &&
+        data.monthlyLimit <= 100000000 &&
+        data.currency is string &&
+        data.currency in ['₹', '$', '€', '£', '¥'] &&
+        data.holderName is string &&
+        data.holderName.size() >= 1 &&
+        data.holderName.size() <= 64 &&
+        (!('darkMode' in data) || data.darkMode is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'amount',
+          'title',
+          'category',
+          'paymentMethod',
+          'date',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'amount',
+          'title',
+          'category',
+          'paymentMethod',
+          'date',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.amount is number &&
+        data.amount > 0 &&
+        data.amount <= 100000000 &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 120 &&
+        data.category is string &&
+        data.category in [
+          'Food',
+          'Shopping',
+          'Clothes',
+          'Transport',
+          'Recharge',
+          'Entertainment',
+          'Bills',
+          'Travel',
+          'Education',
+          'Other'
+        ] &&
+        data.paymentMethod is string &&
+        data.paymentMethod in ['UPI', 'Cash', 'Debit Card', 'Credit Card', 'Bank Transfer'] &&
+        data.date is string &&
+        data.date.size() == 10 &&
+        data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        isValidOptionalString(data, 'note', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Private user profile (PII strictly restricted to owning user)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'phoneNumber',
+          'photoURL',
+          'provider',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Private budget preferences document
+      match /preferences/budget {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isOwner(userId) &&
+          isValidBudgetPreference(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isOwner(userId) &&
+          isValidBudgetPreference(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'monthlyLimit',
+            'currency',
+            'holderName',
+            'darkMode',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isOwner(userId);
+      }
+
+      // Private expense records subcollection
+      match /expenses/{expenseId} {
+        allow get: if isValidId(userId) && isValidId(expenseId) && isOwner(userId) &&
+          existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(expenseId) &&
+          isOwner(userId) &&
+          isValidExpense(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(expenseId) &&
+          isOwner(userId) &&
+          isValidExpense(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'amount',
+            'title',
+            'category',
+            'paymentMethod',
+            'date',
+            'note',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(expenseId) && isOwner(userId) &&
+          existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
