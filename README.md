@@ -6,7 +6,7 @@
 
 BudgetFlow is a responsive, offline-first Progressive Web Application built with React 19, TypeScript, Tailwind CSS v4, and Recharts. It helps users manage monthly budgets, track expenses, analyze spending patterns, and maintain financial records with local data storage.
 
-🌐 **Live Demo:** https://budgetflow-26.ai.studio/
+🌐 **Live Demo:** [https://budgetflow-26.ai.studio/](https://budgetflow-26.ai.studio)
 
 ---
 
