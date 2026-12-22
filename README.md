@@ -4,66 +4,40 @@
 
 **Take control of your money. Track expenses, manage budgets, and understand your spending habits.**
 
-BudgetFlow is a responsive, offline-first Progressive Web Application (PWA) designed to make personal finance management simple and accessible. It allows users to set monthly budgets, record and categorize expenses, monitor daily spending, and visualize financial habits through interactive analytics.
+BudgetFlow is a responsive, offline-first Progressive Web Application built with React 19, TypeScript, Tailwind CSS v4, and Recharts. It helps users manage monthly budgets, track expenses, analyze spending patterns, and maintain financial records with local data storage.
 
-Built with React 19, TypeScript, Tailwind CSS v4, and Recharts, BudgetFlow provides a smooth experience across desktop and mobile devices, with offline support and local data storage.
+🌐 **Live Demo:** https://budgetflow-26.ai.studio/
 
-🌐 **Live Demo:** [Add your deployed website URL here]
+---
+
+## 📸 Screenshots
+<img width="1918" height="815" alt="Screenshot 2026-12-22 132807" src="https://github.com/user-attachments/assets/f70dc954-c712-497b-860f-61f5d03f721f" />
+<img width="1913" height="811" alt="Screenshot 2026-12-22 132841" src="https://github.com/user-attachments/assets/f74a2cdc-bea9-496f-bfce-82bd9f9c3d77" />
+
+
+
+### Dashboard
+Get an overview of your monthly budget, available balance, spending pace, budget health, and recent transactions.
+
+![BudgetFlow Dashboard](docs/screenshots/dashboard.png)
+
+### Analytics
+Explore your spending habits through interactive charts, category breakdowns, weekly spending patterns, and financial summaries.
+
+![BudgetFlow Analytics](docs/screenshots/analytics.png)
 
 ---
 
 ## ✨ Key Features
 
-### 📊 Smart Dashboard
-- Monitor total spending and remaining monthly budget.
-- Track daily spending pace and safe-to-spend allowance.
-- Animated circular budget progress indicator.
-- Quick overview of recent transactions and top spending categories.
-
-### 💳 Expense Management
-- Add, edit, and delete expenses.
-- Organize transactions into 10 spending categories.
-- Support for 5 payment methods.
-- Search, filter, and sort transactions.
-- Undo deleted expenses.
-
-### 📈 Interactive Analytics
-- Daily spending trends using Area Charts.
-- Category-wise expense breakdown using Pie Charts.
-- Weekly spending patterns using animated column charts.
-- Track daily averages and largest transactions.
-- Payment method spending analysis.
-
-### 🌍 Multi-Currency Support
-Supports five currencies:
-- INR (₹)
-- USD ($)
-- EUR (€)
-- GBP (£)
-- JPY (¥)
-
-Uses locale-aware currency formatting for better readability.
-
-### 💾 Data Management
-- Export expenses as CSV.
-- Create JSON backups.
-- Import and validate JSON backup files.
-- Restore sample data.
-- Store information locally using browser localStorage.
-
-### 📱 Offline-First PWA
-- Installable on supported desktop and mobile devices.
-- Custom Service Worker caching.
-- Offline access to cached application resources.
-- Live online/offline status indicator.
-- Responsive mobile and desktop navigation.
-
-### 🎨 User Experience
-- Light and Dark themes.
-- Smooth animations and transitions.
-- Responsive layouts.
-- Accessible dialogs and interface controls.
-- Reduced-motion accessibility support.
+- **Smart Dashboard:** Monthly budget tracking, remaining balance, daily spending pace, and budget health gauge.
+- **Expense Management:** Add, edit, delete, categorize, search, filter, and sort transactions.
+- **Interactive Analytics:** Spending trends, category distribution, weekly spending rhythm, and payment method breakdown.
+- **Multi-Currency Support:** INR, USD, EUR, GBP, and JPY.
+- **Data Portability:** CSV exports and validated JSON backup and restore.
+- **Offline-First PWA:** Installable application with custom Service Worker caching.
+- **Responsive Design:** Adaptive desktop and mobile layouts.
+- **Dark & Light Themes:** Persistent theme preferences.
 
 ---
 
@@ -74,111 +48,75 @@ Uses locale-aware currency formatting for better readability.
 | Frontend | React 19, TypeScript |
 | Build Tool | Vite 6 |
 | Styling | Tailwind CSS v4 |
-| UI Utilities | clsx, tailwind-merge |
-| Icons | Lucide Icons |
 | Charts | Recharts 3 |
 | Animations | Motion |
+| Icons | Lucide Icons |
 | Date Handling | date-fns v4 |
-| Storage | Browser localStorage |
-| Offline Support | Service Worker, PWA |
-| Formatting | JavaScript Intl API |
+| Storage | localStorage |
+| Offline Support | Service Workers, PWA |
 
 ---
 
 ## ⚙️ Getting Started
 
-Follow these steps to run BudgetFlow locally.
-
 ### Prerequisites
-
 - Node.js
 - npm
 - Git
 
-### 1. Clone the repository
+### Installation
+
+Clone the repository:
 
 ```bash
 git clone YOUR_GITHUB_REPOSITORY_URL
-```
-
-### 2. Navigate to the project directory
-
-```bash
 cd BudgetFlow
 ```
 
-### 3. Install dependencies
+Install dependencies:
 
 ```bash
 npm install
 ```
 
-### 4. Start the development server
+Start the development server:
 
 ```bash
 npm run dev
 ```
 
-### 5. Open in browser
-
-Visit the local URL displayed in your terminal, usually:
-
-```text
-http://localhost:5173
-```
+Open `http://localhost:5173` in your browser.
 
 ---
 
 ## 🧠 Technical Highlights
 
-Some important engineering implementations behind BudgetFlow:
-
-**1. Offline-First Architecture**
-
-Implemented a custom Service Worker with multiple caching strategies:
-- Pre-caching for application shell and essential resources.
-- Network-first strategy for page navigation.
-- Cache-first strategy for Google Fonts.
-- Stale-while-revalidate for same-origin static assets.
-
-**2. Local Data Management**
-
-Implemented a custom client-side state store backed by localStorage to manage expenses and budget information without requiring a backend server.
-
-**3. Data Validation**
-
-JSON imports are validated before being added to application state. This includes checking expense amounts, date formats, categories, payment methods, and duplicate IDs.
-
-**4. Interactive Data Visualization**
-
-Used Recharts and custom animated SVG components to transform expense records into meaningful financial insights.
-
-**5. Responsive User Interface**
-
-Designed adaptive navigation and layouts for mobile and desktop, with persistent theme preferences and smooth UI transitions.
+- Built a local-first state management system using localStorage.
+- Implemented custom Service Worker caching strategies for offline support.
+- Developed interactive financial dashboards using Recharts.
+- Implemented data validation and sanitization for JSON imports.
+- Added CSV and JSON data export functionality.
+- Created animated SVG budget progress indicators.
+- Implemented responsive navigation and persistent dark/light themes.
 
 ---
 
 ## 🔒 Privacy & Data Storage
 
-BudgetFlow uses browser localStorage for storing financial information.
+BudgetFlow stores financial information locally in the user's browser using localStorage. It does not require a backend server.
 
-- No backend server is required.
-- User expense records remain in the browser's local storage.
-- Users can manually export and restore their data.
-- Clearing browser storage may remove saved application data, so regular backups are recommended.
+Users can export and restore their data using CSV and JSON functionality.
+
+**Note:** Clearing browser storage may delete locally saved information. Users should maintain backups.
 
 ---
 
 ## 🚀 Future Improvements
 
-Potential improvements for future versions:
-
-- Cloud synchronization and account authentication.
-- Monthly and yearly financial reports.
-- Savings goals and spending predictions.
+- Cloud synchronization and user authentication.
 - Recurring expense tracking.
-- Enhanced financial insights and recommendations.
+- Savings goals and financial planning.
+- Enhanced financial insights.
 
 ---
 
@@ -186,11 +124,10 @@ Potential improvements for future versions:
 
 **Mann Patel**
 
-B.Tech Computer Science & Engineering Student  
-Interested in Software Development, Web Technologies, and Cloud Computing.
+B.Tech Computer Science & Engineering Student
 
-- GitHub: [mannptl261](https://github.com/mannptl261)
-- LinkedIn: [Mann Patel](https://www.linkedin.com/in/mann-patel-bb4022368/)
+- GitHub: https://github.com/mannptl261
+- LinkedIn: https://www.linkedin.com/in/mann-patel-bb4022368/
 
 ---
 
@@ -201,5 +138,3 @@ No open-source license has been specified for this project.
 ---
 
 **Built with curiosity and a passion for creating useful software.** ❤️
-
-If you find BudgetFlow interesting, feel free to explore the project and share your feedback!
