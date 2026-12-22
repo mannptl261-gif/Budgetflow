@@ -34,7 +34,6 @@ export interface FirestoreErrorInfo {
     emailVerified?: boolean | null;
     isAnonymous?: boolean | null;
     tenantId?: string | null;
-    phoneNumber?: string | null;
     providerInfo?: {
       providerId?: string | null;
       email?: string | null;
@@ -55,7 +54,6 @@ export function handleFirestoreError(
       emailVerified: auth.currentUser?.emailVerified,
       isAnonymous: auth.currentUser?.isAnonymous,
       tenantId: auth.currentUser?.tenantId,
-      phoneNumber: auth.currentUser?.phoneNumber,
       providerInfo:
         auth.currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
@@ -98,22 +96,9 @@ export function formatAuthError(error: unknown): string {
     case 'auth/unauthorized-domain':
       return 'This domain is not authorized in Firebase Authentication settings yet.';
     case 'auth/operation-not-allowed':
-      return 'This sign-in method is not enabled yet. Please enable it in Firebase Console → Authentication → Sign-in method.';
-    case 'auth/invalid-phone-number':
-      return 'Please enter a valid phone number including digits only.';
-    case 'auth/missing-phone-number':
-      return 'Please enter your phone number first.';
-    case 'auth/invalid-verification-code':
-      return 'Invalid 6-digit OTP code. Please check the SMS and try again.';
-    case 'auth/code-expired':
-    case 'auth/session-expired':
-      return 'This verification code has expired. Please request a new OTP.';
+      return 'Google Sign-In is not enabled yet. Please enable it in Firebase Console → Authentication → Sign-in method.';
     case 'auth/too-many-requests':
       return 'Too many attempts detected. Please wait a few minutes before trying again.';
-    case 'auth/quota-exceeded':
-      return 'SMS verification quota has been temporarily exceeded. Please try again later or sign in with Google.';
-    case 'auth/captcha-check-failed':
-      return 'Security verification (reCAPTCHA) failed. Please refresh the page and try again.';
     case 'auth/network-request-failed':
       return 'Network error. Please check your internet connection and try again.';
     case 'auth/user-disabled':

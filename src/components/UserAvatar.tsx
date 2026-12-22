@@ -10,7 +10,6 @@ import { cn } from '../lib/utils';
 interface UserAvatarProps {
   name?: string | null;
   email?: string | null;
-  phoneNumber?: string | null;
   photoURL?: string | null;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
@@ -18,15 +17,13 @@ interface UserAvatarProps {
 
 export function getUserDisplayInfo(
   name?: string | null,
-  email?: string | null,
-  phoneNumber?: string | null
+  email?: string | null
 ) {
   const trimmedName = name?.trim() || '';
   const trimmedEmail = email?.trim() || '';
-  const trimmedPhone = phoneNumber?.trim() || '';
 
-  const primary = trimmedName || trimmedEmail || trimmedPhone || 'Account';
-  const secondary = trimmedName ? trimmedEmail || trimmedPhone : trimmedPhone && trimmedEmail ? trimmedPhone : '';
+  const primary = trimmedName || trimmedEmail || 'Google Account';
+  const secondary = trimmedName ? trimmedEmail : '';
 
   const initials = trimmedName
     ? trimmedName
@@ -44,13 +41,12 @@ export function getUserDisplayInfo(
 export function UserAvatar({
   name,
   email,
-  phoneNumber,
   photoURL,
   size = 'sm',
   className,
 }: UserAvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const { initials } = getUserDisplayInfo(name, email, phoneNumber);
+  const { initials } = getUserDisplayInfo(name, email);
 
   const sizeClass =
     size === 'lg'
@@ -63,7 +59,7 @@ export function UserAvatar({
     return (
       <img
         src={photoURL}
-        alt={name || email || phoneNumber || 'User profile'}
+        alt={name || email || 'Google profile'}
         referrerPolicy="no-referrer"
         onError={() => setImgFailed(true)}
         className={cn(

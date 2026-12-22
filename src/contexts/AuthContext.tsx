@@ -36,7 +36,6 @@ import {
   clampString,
   MAX_DISPLAY_NAME_LENGTH,
   MAX_EMAIL_LENGTH,
-  MAX_PHONE_LENGTH,
   MAX_PHOTO_URL_LENGTH,
 } from '../lib/validationConstants';
 
@@ -52,10 +51,9 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function resolveProvider(user: User): 'google.com' | 'phone' | 'other' {
+function resolveProvider(user: User): 'google.com' | 'other' {
   const providerId = user.providerData[0]?.providerId;
   if (providerId === 'google.com') return 'google.com';
-  if (providerId === 'phone' || user.phoneNumber) return 'phone';
   return 'other';
 }
 
@@ -69,9 +67,6 @@ function buildProfileFields(user: User) {
   }
   if (user.email?.trim()) {
     fields.email = clampString(user.email, MAX_EMAIL_LENGTH);
-  }
-  if (user.phoneNumber?.trim()) {
-    fields.phoneNumber = clampString(user.phoneNumber, MAX_PHONE_LENGTH);
   }
   if (user.photoURL?.trim()) {
     fields.photoURL = clampString(user.photoURL, MAX_PHOTO_URL_LENGTH);

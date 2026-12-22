@@ -465,7 +465,7 @@ export default function App() {
     );
   }
 
-  const userInfo = getUserDisplayInfo(user.displayName, user.email, user.phoneNumber);
+  const userInfo = getUserDisplayInfo(user.displayName, user.email);
 
   // Surface profile initialization errors gracefully
   if (profileError) {
@@ -614,7 +614,6 @@ export default function App() {
               <UserAvatar
                 name={user.displayName}
                 email={user.email}
-                phoneNumber={user.phoneNumber}
                 photoURL={user.photoURL}
                 size="sm"
               />
@@ -659,18 +658,24 @@ export default function App() {
 
         <div className="flex items-center gap-1.5 min-w-0">
           <PWAInstallButton variant="header" />
-          <div className="flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-full bg-slate-100/90 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.08] min-w-0 max-w-[155px] sm:max-w-[220px]">
+          <div className="flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-slate-100/90 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.08] min-w-0 max-w-[180px] sm:max-w-[260px]">
             <UserAvatar
               name={user.displayName}
               email={user.email}
-              phoneNumber={user.phoneNumber}
               photoURL={user.photoURL}
               size="sm"
               className="w-6 h-6 text-[10px]"
             />
-            <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate">
-              {userInfo.primary}
-            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate leading-tight">
+                {userInfo.primary}
+              </p>
+              {userInfo.secondary && (
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate leading-tight">
+                  {userInfo.secondary}
+                </p>
+              )}
+            </div>
           </div>
           <button
             type="button"
@@ -712,7 +717,6 @@ export default function App() {
                 <UserAvatar
                   name={user.displayName}
                   email={user.email}
-                  phoneNumber={user.phoneNumber}
                   photoURL={user.photoURL}
                   size="sm"
                 />
