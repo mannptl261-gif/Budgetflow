@@ -19,12 +19,10 @@ BudgetFlow is a responsive, offline-first Progressive Web Application built with
 ### Dashboard
 Get an overview of your monthly budget, available balance, spending pace, budget health, and recent transactions.
 
-![BudgetFlow Dashboard](docs/screenshots/dashboard.png)
 
 ### Analytics
 Explore your spending habits through interactive charts, category breakdowns, weekly spending patterns, and financial summaries.
 
-![BudgetFlow Analytics](docs/screenshots/analytics.png)
 
 ---
 
